@@ -1,11 +1,20 @@
+# JDCloud RE-CP-02: MT7621AT, 512MiB DDR3, 16MiB SPI NOR
+# Partition layout verified against the read-only device backup:
+# 0x000000  256k  u-boot
+# 0x040000   64k  u-boot-env
+# 0x050000  256k  factory
+# 0x090000    -   firmware
 --flash NOR
 --mtdparts "256k(u-boot),64k(u-boot-env),256k(factory),-(firmware)"
 --model "JDCloud_RE-CP-02"
 --kernel-offset 0x90000
 --reset-pin 18
+--wps-pin 15
 --sysled-pin 6
+--sysled2-pin 7
 --cpufreq 880
 --ramfreq 1066
 --ddrparam DDR3-512MiB
+--oldparam false
 --baudrate 115200
 --yes
