@@ -169,5 +169,5 @@ TTL serial port baud rate, 57600 or 115200
 The `jdcloud_re-cp-02` preset uses GPIO6/7/8 for red/blue/green. U-Boot keeps
 red on during normal boot and leaves LED control to the kernel after `bootm`.
 Holding reset at power-on blinks blue with a 500 ms complete period, then turns
-green on for the Web recovery page. Holding WPS still enters TFTP recovery,
-where blue blinks after each failed download attempt.
+green on for the Web recovery page. Holding WPS blinks green with the same
+period, then keeps blue on steadily throughout TFTP recovery.

@@ -51,16 +51,34 @@ static void mtk_re_cp_02_led_boot(void)
 	gpio_direction_output(MT7621_LED_STATUS3, 1);
 }
 
-static void mtk_re_cp_02_blink_blue(void)
+static void mtk_re_cp_02_led_tftp(void)
+{
+	gpio_direction_output(MT7621_LED_STATUS1, 1);
+	gpio_direction_output(MT7621_LED_STATUS2, 0);
+	gpio_direction_output(MT7621_LED_STATUS3, 1);
+}
+
+static void mtk_re_cp_02_blink_led(unsigned int led)
 {
 	unsigned int half_period = CONFIG_MT7621_LED_RE_CP_02_BLINK_PERIOD_MS / 2;
 
 	gpio_direction_output(MT7621_LED_STATUS1, 1);
-	gpio_direction_output(MT7621_LED_STATUS3, 1);
-	gpio_direction_output(MT7621_LED_STATUS2, 0);
-	mdelay(half_period);
 	gpio_direction_output(MT7621_LED_STATUS2, 1);
+	gpio_direction_output(MT7621_LED_STATUS3, 1);
+	gpio_direction_output(led, 0);
 	mdelay(half_period);
+	gpio_direction_output(led, 1);
+	mdelay(half_period);
+}
+
+static void mtk_re_cp_02_blink_blue(void)
+{
+	mtk_re_cp_02_blink_led(MT7621_LED_STATUS2);
+}
+
+static void mtk_re_cp_02_blink_green(void)
+{
+	mtk_re_cp_02_blink_led(MT7621_LED_STATUS3);
 }
 #endif
 
@@ -119,7 +137,9 @@ static inline void mtk_blinkled(struct udevice *led1, int flag1,
 /* Loop TFTP download mode */
 static void mtktftploop(void)
 {
+#ifndef CONFIG_MT7621_LED_RE_CP_02
 	int cnt;
+#endif
 #ifndef MT7621_USE_GPIO_LED
 	struct udevice *led1, *led2;
 	int flag_led1, flag_led2;
@@ -136,17 +156,21 @@ static void mtktftploop(void)
 	env_set("serverip", "192.168.1.2");
 	env_set("loadaddr", tostr(CONFIG_SYS_LOAD_ADDR));
 
+#ifdef CONFIG_MT7621_LED_RE_CP_02
+	mtk_re_cp_02_led_tftp();
+#endif
+
 	while(1) {
 		run_command("tftpboot recovery.bin", 0);
 		mdelay(2000);
+#ifndef CONFIG_MT7621_LED_RE_CP_02
 		for (cnt = 0; cnt < 3; cnt++)
-#ifdef CONFIG_MT7621_LED_RE_CP_02
-			mtk_re_cp_02_blink_blue();
-#elif defined(MT7621_USE_GPIO_LED)
+#ifdef MT7621_USE_GPIO_LED
 			mtk_blinkled();
 #else
 			mtk_blinkled(led1, flag_led1, led2, flag_led2);
 #endif // MT7621_USE_GPIO_LED
+#endif
 	}
 }
 #endif
@@ -177,14 +201,18 @@ static int do_mtkautoboot(cmd_tbl_t *cmdtp, int flag, int argc,
 
 #ifdef MT7621_BUTTON_WPS
 	for (i = 0; i < 5; i++) {
-		if (gpio_get_value(MT7621_BUTTON_WPS) != 0)
-			break;
+		if (gpio_get_value(MT7621_BUTTON_WPS) != 0) {
+			int j;
+
+			/* WPS held at power-on: show five green blinks, then TFTP. */
+			for (j = 0; j < 5; j++)
+				mtk_re_cp_02_blink_green();
+
+			printf("Enter TFTP download mode by pressing WPS button\n");
+			printf("Load image \"recovery.bin\" to RAM and then boot it\n");
+			mtktftploop();
+		}
 		mdelay(200);
-	}
-	if (i == 5) {
-		printf("Enter TFTP download mode by pressing WPS button\n");
-		printf("Load image \"recovery.bin\" to RAM and then boot it\n");
-		mtktftploop();
 	}
 #endif
 #else
