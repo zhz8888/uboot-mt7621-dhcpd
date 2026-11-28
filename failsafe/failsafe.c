@@ -18,6 +18,9 @@
 #include <net/mtk_dhcpd.h>
 #include <u-boot/md5.h>
 #include <asm/global_data.h>
+#ifdef CONFIG_MT7621_LED_RE_CP_02
+#include <asm-generic/gpio.h>
+#endif
 #ifdef CONFIG_MTD
 #include <linux/mtd/mtd.h>
 #include <spi_flash.h>
@@ -39,6 +42,15 @@ static u32 upload_data_id;
 static const void *upload_data;
 static size_t upload_size;
 static int upgrade_success;
+
+#ifdef CONFIG_MT7621_LED_RE_CP_02
+static void re_cp_02_web_led_on(void)
+{
+	gpio_direction_output(MT7621_LED_STATUS1, 1);
+	gpio_direction_output(MT7621_LED_STATUS2, 1);
+	gpio_direction_output(MT7621_LED_STATUS3, 0);
+}
+#endif
 
 static void not_found_handler(enum httpd_uri_handler_status status,
 	struct httpd_request *request,
@@ -455,6 +467,10 @@ static int do_httpd(cmd_tbl_t *cmdtp, int flag, int argc,
 	char *const argv[])
 {
 	int ret;
+
+#ifdef CONFIG_MT7621_LED_RE_CP_02
+	re_cp_02_web_led_on();
+#endif
 
 	printf("\nWeb failsafe UI started\n");
 	

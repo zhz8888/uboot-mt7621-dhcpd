@@ -87,6 +87,41 @@ config MT7621_LED_STATUS2
 	help
 	  GPIO number of status LED2 used by board init/failsafe indication.
 
+config MT7621_LED_STATUS3_ENABLE
+	bool "Enable status LED 3"
+	default n
+	help
+	  Enable status LED3 GPIO control. Disable to omit LED3 support.
+
+config MT7621_LED_STATUS3
+	int "Status LED 3 GPIO"
+	range 0 48
+	depends on MT7621_LED_STATUS3_ENABLE
+	help
+	  GPIO number of status LED3 used by board init/failsafe indication.
+
+config MT7621_LED_RE_CP_02
+	bool "Use JDCloud RE-CP-02 LED behavior"
+	depends on BOARD_MT7621_NOR_TEMPLATE
+	depends on FAILSAFE_ON_BUTTON
+	depends on MT7621_LED_STATUS1_ENABLE
+	depends on MT7621_LED_STATUS2_ENABLE
+	depends on MT7621_LED_STATUS3_ENABLE
+	default n
+	help
+	  Use the RE-CP-02 power-on LED sequence: red stays on during
+	  normal boot, blue blinks while reset is held at power-on, and
+	  green stays on in Web recovery mode.
+
+config MT7621_LED_RE_CP_02_BLINK_PERIOD_MS
+	int "RE-CP-02 blue LED blink period (milliseconds)"
+	range 2 10000
+	default 500
+	depends on MT7621_LED_RE_CP_02
+	help
+	  Complete blue LED on/off cycle duration in milliseconds.
+	  The default 500 means 250 ms on and 250 ms off.
+
 config WEBUI_FAILSAFE_BOARD_MODEL
 	string "Failsafe board model string"
 	default ""

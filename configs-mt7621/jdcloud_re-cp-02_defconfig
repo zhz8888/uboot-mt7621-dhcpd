@@ -12,6 +12,7 @@
 --wps-pin 15
 --sysled-pin 6
 --sysled2-pin 7
+--sysled3-pin 8
 --cpufreq 880
 --ramfreq 1066
 --ddrparam DDR3-512MiB

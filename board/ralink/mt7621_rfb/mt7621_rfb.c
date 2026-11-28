@@ -74,11 +74,17 @@ int last_stage_init(void)
 {
 #if defined(CONFIG_BOARD_MT7621_NOR_TEMPLATE)
 	#define MT7621_UNUSED_PIN_LIST {}
+#ifdef CONFIG_MT7621_LED_RE_CP_02
+	gpio_output_init(MT7621_LED_STATUS1, 0, "led-status");	// red on
+	gpio_output_init(MT7621_LED_STATUS2, 1, "led-status2");	// blue off
+	gpio_output_init(MT7621_LED_STATUS3, 1, "led-status3");	// green off
+#else
 #ifdef MT7621_LED_STATUS1
 	gpio_output_init(MT7621_LED_STATUS1, 0, "led-status");	// led status on
 #endif
 #ifdef MT7621_LED_STATUS2
 	gpio_output_init(MT7621_LED_STATUS2, 0, "led-status2");	// led status2 on
+#endif
 #endif
 #ifdef MT7621_BUTTON_RESET
 	gpio_input_init(MT7621_BUTTON_RESET, "button-reset");	// init button reset

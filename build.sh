@@ -19,6 +19,7 @@ RESET_PIN="-1"
 SYSLED_PIN="-1"
 WPS_PIN="-1"
 SYSLED2_PIN="-1"
+SYSLED3_PIN="-1"
 CPUFREQ=""
 RAMFREQ=""
 DDRPARM=""
@@ -59,6 +60,7 @@ Options:
   --wps-pin INT                   WPS button GPIO (0-48, or -1 to disable; requires reset-pin)
   --sysled-pin INT                System LED GPIO (0-48, or -1 to disable)
   --sysled2-pin INT               System LED2 GPIO (0-48, or -1 to disable)
+  --sysled3-pin INT               System LED3 GPIO (0-48, or -1 to disable)
   --cpufreq INT                   CPU frequency MHz (400-1200)
   --ramfreq {400|800|1066|1200}   DRAM speed MT/s
   --ddrparam NAME                 DDR parameter (choose from built-in list or custom)
@@ -133,6 +135,7 @@ parse_args() {
       --wps-pin) WPS_PIN="$2"; shift 2;;
       --sysled-pin) SYSLED_PIN="$2"; shift 2;;
       --sysled2-pin) SYSLED2_PIN="$2"; shift 2;;
+      --sysled3-pin) SYSLED3_PIN="$2"; shift 2;;
       --cpufreq) CPUFREQ="$2"; shift 2;;
       --ramfreq) RAMFREQ="$2"; shift 2;;
       --ddrparam) DDRPARM="$2"; shift 2;;
@@ -256,7 +259,7 @@ validate() {
     echo "Error: kernel-offset must be hexadecimal (e.g., 0x60000) or decimal"; exit 1
   fi
   # GPIO range or -1
-  for p in RESET_PIN SYSLED_PIN WPS_PIN SYSLED2_PIN; do
+  for p in RESET_PIN SYSLED_PIN WPS_PIN SYSLED2_PIN SYSLED3_PIN; do
     local val="${!p}"
     if ! [[ "${val}" =~ ^-?[0-9]+$ ]]; then
       echo "Error: ${p} must be an integer (-1 or 0-48)"; exit 1
@@ -267,6 +270,11 @@ validate() {
   done
   if (( WPS_PIN != -1 && RESET_PIN == -1 )); then
     echo "Error: Using wps-pin requires reset-pin to be enabled"; exit 1
+  fi
+  if [[ "${MODEL}" == "JDCloud_RE-CP-02" ]]; then
+    if (( RESET_PIN != 18 || SYSLED_PIN != 6 || SYSLED2_PIN != 7 || SYSLED3_PIN != 8 )); then
+      echo "Error: JDCloud_RE-CP-02 requires reset-pin 18 and LED pins 6/7/8"; exit 1
+    fi
   fi
   # CPU frequency
   if [[ -z "${CPUFREQ}" ]] || ! [[ "${CPUFREQ}" =~ ^[0-9]+$ ]] || (( CPUFREQ < 400 || CPUFREQ > 1200 )); then
@@ -302,6 +310,7 @@ interactive() {
   SYSLED_PIN=$(ask "System LED GPIO (0-48, -1 to disable)" "-1")
   WPS_PIN=$(ask "WPS button GPIO (0-48, -1 to disable; requires reset-pin)" "-1")
   SYSLED2_PIN=$(ask "System LED2 GPIO (0-48, -1 to disable)" "-1")
+  SYSLED3_PIN=$(ask "System LED3 GPIO (0-48, -1 to disable)" "-1")
   # CPU frequency
   local cpusel=$(select_with_default "Select CPU frequency (MHz):" "1000" 880 1000 1100 1200)
   CPUFREQ="${cpusel}"
@@ -347,7 +356,7 @@ summary() {
 ======================================================================
 Will execute:
   ./customize.sh '${FLASH}' '${MTDPARTS}' '${KERNEL_OFFSET}' '${RESET_PIN}' \
-  '${SYSLED_PIN}' '${CPUFREQ}' '${RAMFREQ}' '${DDRPARM}' '${BAUDRATE}' '${MODEL}' '${BOARD_NAME}' '${OLDPARAM}' '${WPS_PIN}' '${SYSLED2_PIN}'
+  '${SYSLED_PIN}' '${CPUFREQ}' '${RAMFREQ}' '${DDRPARM}' '${BAUDRATE}' '${MODEL}' '${BOARD_NAME}' '${OLDPARAM}' '${WPS_PIN}' '${SYSLED2_PIN}' '${SYSLED3_PIN}'
 EOF
 }
 
@@ -389,7 +398,7 @@ main() {
     fi
   fi
   ./customize.sh "${FLASH}" "${MTDPARTS}" "${KERNEL_OFFSET}" "${RESET_PIN}" \
-                 "${SYSLED_PIN}" "${CPUFREQ}" "${RAMFREQ}" "${DDRPARM}" "${BAUDRATE}" "${MODEL}" "${BOARD_NAME}" "${OLDPARAM}" "${WPS_PIN}" "${SYSLED2_PIN}"
+                 "${SYSLED_PIN}" "${CPUFREQ}" "${RAMFREQ}" "${DDRPARM}" "${BAUDRATE}" "${MODEL}" "${BOARD_NAME}" "${OLDPARAM}" "${WPS_PIN}" "${SYSLED2_PIN}" "${SYSLED3_PIN}"
   echo "======================================================================"
   echo "Build complete. If successful, artifacts are located in ./archive/ ."
 }

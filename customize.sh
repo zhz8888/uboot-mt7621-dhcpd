@@ -54,9 +54,11 @@ echo "======================================================================"
 # $12	string: use old DDR timing parameters (true/false, optional)
 # $13	number: wps pin (optional)
 # $14	number: sysled2 gpio (optional)
+# $15	number: sysled3 gpio (optional)
 
 WPS_PIN="${13--1}"
 SYSLED2_PIN="${14--1}"
+SYSLED3_PIN="${15--1}"
 
 echo "Parse flash type: $1"
 # simple check if partition table is valid
@@ -120,6 +122,14 @@ else
 	echo "System LED2 is disabled!"
 fi
 
+if [ "${SYSLED3_PIN}" -ge 0 -a "${SYSLED3_PIN}" -le 48 ]; then
+	echo "set system led3 pin: ${SYSLED3_PIN}"
+	echo "CONFIG_MT7621_LED_STATUS3_ENABLE=y" >> ${DEFCONFIG}
+	echo "CONFIG_MT7621_LED_STATUS3=${SYSLED3_PIN}" >> ${DEFCONFIG}
+else
+	echo "System LED3 is disabled!"
+fi
+
 if [ "$6" -ge 400 -a "$6" -le 1200 ]; then
 	echo "set CPU frequency: $6 MHz"
 	echo "CONFIG_MT7621_CPU_FREQ_LEGACY=$6" >> ${DEFCONFIG}
@@ -176,6 +186,11 @@ fi
 BOARD_MODEL="${10-}"
 BOARD_NAME="${11-}"
 OLDPARAM="${12-false}"
+
+if [ "${BOARD_MODEL}" = "JDCloud_RE-CP-02" ]; then
+	echo "Enable JDCloud RE-CP-02 LED behavior"
+	echo "CONFIG_MT7621_LED_RE_CP_02=y" >> ${DEFCONFIG}
+fi
 
 case "${OLDPARAM,,}" in
 true|1|yes|y)

@@ -75,6 +75,8 @@ wget -O - https://github.com/DragonBluep/uboot-mt7621/releases/download/20230517
   --kernel-offset 0x180000 \
   --reset-pin 7 \
   --sysled-pin 13 \
+  --sysled2-pin 15 \
+  --sysled3-pin 16 \
   --cpufreq 880 \
   --ramfreq 1200 \
   --ddrparam DDR3-256MiB \
@@ -83,7 +85,7 @@ wget -O - https://github.com/DragonBluep/uboot-mt7621/releases/download/20230517
   --yes
 ```
 
-> `--wps-pin` marks the GPIO pin number of the WPS button, and it will be used to enter TFTP download mode, alse toggle the `--sysled2-pin` if set.
+> `--wps-pin` marks the GPIO pin number of the WPS button, and it will be used to enter TFTP download mode, also toggle the `--sysled2-pin` if set. `--sysled3-pin` provides an optional third status LED.
 
 - build by board model name
 
@@ -123,6 +125,9 @@ notice: if not set, you can't press reset button to enter failsafe mode
 GPIO pin number of the status LED  
 notice: if not set, status LED won't blink when you press reset button
 
+**System LED2 / LED3 GPIO**
+Optional GPIO pins for a second and third status LED. Boards can use them for multi-color recovery indications.
+
 **CPU Frequency**  
 default value is 880 (MHz).  
 notice: Overclock may cause the system to fail to boot or overheat.
@@ -158,3 +163,11 @@ TTL serial port baud rate, 57600 or 115200
    b) Hold the button until the status LED no longer blinks (blink 3 seconds  
    in total), then you will enter into TFTP download mode. You can upload  
    **initramfs** kernel image `recovery.bin` via TFTP server such as tftpd64.
+
+### JDCloud RE-CP-02 LED behavior
+
+The `jdcloud_re-cp-02` preset uses GPIO6/7/8 for red/blue/green. U-Boot keeps
+red on during normal boot and leaves LED control to the kernel after `bootm`.
+Holding reset at power-on blinks blue with a 500 ms complete period, then turns
+green on for the Web recovery page. Holding WPS still enters TFTP recovery,
+where blue blinks after each failed download attempt.

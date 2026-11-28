@@ -39,6 +39,31 @@ struct mtk_bootmenu_entry {
 	}
 };
 
+#if defined(CONFIG_FAILSAFE_ON_BUTTON) && defined(CONFIG_MT7621_LED_RE_CP_02)
+/*
+ * RE-CP-02 uses separate red, blue and green LEDs.  Keep red on during a
+ * normal boot so the kernel can take over the LED without U-Boot blinking it.
+ */
+static void mtk_re_cp_02_led_boot(void)
+{
+	gpio_direction_output(MT7621_LED_STATUS1, 0);
+	gpio_direction_output(MT7621_LED_STATUS2, 1);
+	gpio_direction_output(MT7621_LED_STATUS3, 1);
+}
+
+static void mtk_re_cp_02_blink_blue(void)
+{
+	unsigned int half_period = CONFIG_MT7621_LED_RE_CP_02_BLINK_PERIOD_MS / 2;
+
+	gpio_direction_output(MT7621_LED_STATUS1, 1);
+	gpio_direction_output(MT7621_LED_STATUS3, 1);
+	gpio_direction_output(MT7621_LED_STATUS2, 0);
+	mdelay(half_period);
+	gpio_direction_output(MT7621_LED_STATUS2, 1);
+	mdelay(half_period);
+}
+#endif
+
 #ifdef CONFIG_FAILSAFE_ON_BUTTON
 #ifdef MT7621_USE_GPIO_LED
 static inline void mtk_blinkled(void)
@@ -115,7 +140,9 @@ static void mtktftploop(void)
 		run_command("tftpboot recovery.bin", 0);
 		mdelay(2000);
 		for (cnt = 0; cnt < 3; cnt++)
-#ifdef MT7621_USE_GPIO_LED
+#ifdef CONFIG_MT7621_LED_RE_CP_02
+			mtk_re_cp_02_blink_blue();
+#elif defined(MT7621_USE_GPIO_LED)
 			mtk_blinkled();
 #else
 			mtk_blinkled(led1, flag_led1, led2, flag_led2);
@@ -135,6 +162,32 @@ static int do_mtkautoboot(cmd_tbl_t *cmdtp, int flag, int argc,
 	u32 delay = CONFIG_MTKAUTOBOOT_DELAY;
 
 #ifdef CONFIG_FAILSAFE_ON_BUTTON
+#ifdef CONFIG_MT7621_LED_RE_CP_02
+	/* Normal boot: red stays on and the kernel owns LED behavior after bootm. */
+	mtk_re_cp_02_led_boot();
+
+	if (gpio_get_value(MT7621_BUTTON_RESET) != 0) {
+		/* Reset held at power-on: show five blue blinks, then Web recovery. */
+		for (i = 0; i < 5; i++)
+			mtk_re_cp_02_blink_blue();
+
+		printf("Enter web failsafe mode by pressing reset button\n");
+		return run_command("httpd", 0);
+	}
+
+#ifdef MT7621_BUTTON_WPS
+	for (i = 0; i < 5; i++) {
+		if (gpio_get_value(MT7621_BUTTON_WPS) != 0)
+			break;
+		mdelay(200);
+	}
+	if (i == 5) {
+		printf("Enter TFTP download mode by pressing WPS button\n");
+		printf("Load image \"recovery.bin\" to RAM and then boot it\n");
+		mtktftploop();
+	}
+#endif
+#else
 #ifndef MT7621_USE_GPIO_LED
 	struct udevice *led1, *led2;
 	int flag_led1, flag_led2;
@@ -186,7 +239,12 @@ static int do_mtkautoboot(cmd_tbl_t *cmdtp, int flag, int argc,
 		printf("Load image \"recovery.bin\" to RAM and then boot it\n");
 		mtktftploop();
 	}
+#endif // CONFIG_MT7621_LED_RE_CP_02
 #endif // CONFIG_FAILSAFE_ON_BUTTON
+
+#ifdef CONFIG_MT7621_LED_RE_CP_02
+	mtk_re_cp_02_led_boot();
+#endif
 
 	for (i = 0; i < ARRAY_SIZE(bootmenu_entries); i++) {
 		snprintf(key, sizeof(key), "bootmenu_%d", i);
