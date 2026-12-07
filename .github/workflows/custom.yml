@@ -106,9 +106,15 @@ jobs:
           sudo ln -s /usr/bin/python2 /usr/bin/python
 
       - name: Download OpenWrt toolchain
+        env:
+          TOOLCHAIN_VERSION: '24.10.8'
+          TOOLCHAIN_SHA256: '851d2bc29d29786200f83435e7b0bcc14b1beb8e096ce4c0ce070109932607ca'
         run: |
-          wget -O - https://github.com/DragonBluep/uboot-mt7621/releases/download/20230517/openwrt-toolchain-ramips-mt7621_gcc-12.3.0_musl.Linux-x86_64.tar.xz \
-            | tar --xz -xf -
+          url="https://downloads.openwrt.org/releases/${TOOLCHAIN_VERSION}/targets/ramips/mt7621/openwrt-toolchain-${TOOLCHAIN_VERSION}-ramips-mt7621_gcc-13.3.0_musl.Linux-x86_64.tar.zst"
+          curl -sSL -o toolchain.tar.zst "$url"
+          echo "${TOOLCHAIN_SHA256}  toolchain.tar.zst" | sha256sum -c -
+          tar --zstd -xf toolchain.tar.zst
+          rm -f toolchain.tar.zst
 
       - name: Parse GPIO config
         id: gpio

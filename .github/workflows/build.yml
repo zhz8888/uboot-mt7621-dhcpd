@@ -106,9 +106,15 @@ jobs:
           sudo ln -s /usr/bin/python2 /usr/bin/python
 
       - name: Download OpenWrt toolchain
+        env:
+          TOOLCHAIN_VERSION: '24.10.8'
+          TOOLCHAIN_SHA256: '851d2bc29d29786200f83435e7b0bcc14b1beb8e096ce4c0ce070109932607ca'
         run: |
-          wget -O - https://github.com/DragonBluep/uboot-mt7621/releases/download/20230517/openwrt-toolchain-ramips-mt7621_gcc-12.3.0_musl.Linux-x86_64.tar.xz \
-            | tar --xz -xf -
+          url="https://downloads.openwrt.org/releases/${TOOLCHAIN_VERSION}/targets/ramips/mt7621/openwrt-toolchain-${TOOLCHAIN_VERSION}-ramips-mt7621_gcc-13.3.0_musl.Linux-x86_64.tar.zst"
+          curl -sSL -o toolchain.tar.zst "$url"
+          echo "${TOOLCHAIN_SHA256}  toolchain.tar.zst" | sha256sum -c -
+          tar --zstd -xf toolchain.tar.zst
+          rm -f toolchain.tar.zst
 
       - name: Resolve board list
         id: boards
@@ -147,12 +153,24 @@ jobs:
           failed=''
           for board in $BOARDS; do
             echo "::group::Build $board"
-            if BOARD="$board" ./build.sh 2>&1 | tee "$logs/$board.log"; then
+            status=0
+            BOARD="$board" ./build.sh 2>&1 | tee "$logs/$board.log" || status=$?
+            # build.sh does not use set -e, so a failed make still exits 0.
+            # Trust the produced files instead of the exit status.
+            if [ "$status" -ne 0 ]; then
+              echo "::error::build.sh exited with $status for $board"
+            elif ! compgen -G "archive/u-boot-mt7621_*.bin" > /dev/null; then
+              echo "::error::No u-boot-mt7621 .bin produced for $board"
+              status=1
+            elif ! compgen -G "archive/u-boot_*.img" > /dev/null; then
+              echo "::error::No u-boot .img produced for $board"
+              status=1
+            fi
+            if [ "$status" -eq 0 ]; then
               ok=$((ok + 1))
               echo "::notice::Built $board"
             else
               failed="$failed $board"
-              echo "::error::Build failed for $board"
             fi
             echo '::endgroup::'
             if [ "$MODEL" = 'all' ]; then

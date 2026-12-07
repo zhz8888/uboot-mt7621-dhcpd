@@ -42,19 +42,25 @@ On Ubuntu22.04:
 sudo apt-get install git swig python2-dev
 ```
 
-- Get toolchain:
+- Get toolchain (OpenWrt official release, GCC 13.3.0, musl):
 
 ```bash
-wget -O - https://github.com/DragonBluep/uboot-mt7621/releases/download/20230517/openwrt-toolchain-ramips-mt7621_gcc-12.3.0_musl.Linux-x86_64.tar.xz | tar --xz -xf -
+curl -sSL -o toolchain.tar.zst \
+  https://downloads.openwrt.org/releases/24.10.8/targets/ramips/mt7621/openwrt-toolchain-24.10.8-ramips-mt7621_gcc-13.3.0_musl.Linux-x86_64.tar.zst
+echo "851d2bc29d29786200f83435e7b0bcc14b1beb8e096ce4c0ce070109932607ca  toolchain.tar.zst" | sha256sum -c -
+tar --zstd -xf toolchain.tar.zst && rm toolchain.tar.zst
 ```
 
 > The toolchain directory and U-Boot source directory should be in the same directory.
 > For example:
 >
 > ```bash
-> ├── openwrt-toolchain-ramips-mt7621_gcc-12.3.0_musl.Linux-x86_64
+> ├── openwrt-toolchain-24.10.8-ramips-mt7621_gcc-13.3.0_musl.Linux-x86_64
 > └── uboot-mt7621-dhcpd
 > ```
+
+> `tar --zstd` needs `zstd`; install it with `sudo apt-get install zstd` if the
+> command is unavailable. Older OpenWrt releases ship `.tar.xz` instead.
 
 - Run build script:
 
