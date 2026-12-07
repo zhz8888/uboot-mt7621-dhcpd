@@ -1,11 +1,29 @@
+# Tenbay T-MB5EU-V01: MT7621AT, 256MiB DDR3, 16MiB SPI NOR
+#
+# Partition layout matches the OpenWrt DTS:
+# 0x000000 192k  u-boot
+# 0x030000  64k  u-boot-env
+# 0x040000  64k  product
+# 0x050000 256k  factory
+# 0x090000   -   firmware
+#
+# The reset button, WPS button and all three LEDs sit on an AW9523 I2C GPIO
+# expander (<&aw9523 N> in the DTS), not on native MT7621 GPIO. The script
+# that generated this preset read the "9523" out of "aw9523" as a pin
+# number, which build.sh rejects as out of range. This U-Boot has no AW9523
+# driver and the NOR template does not enable I2C, so no pin number could
+# drive them anyway. Disable the button and LEDs, and rely on
+# CONFIG_WEBUI_FAILSAFE_ON_AUTOBOOT_FAIL (already in the NOR template) to
+# reach failsafe mode instead of holding reset at power-on.
 --flash NOR
 --mtdparts "192k(u-boot),64k(u-boot-env),64k(product),256k(factory),-(firmware)"
 --model "Tenbay_T-MB5EU-V01"
 --kernel-offset 0x90000
---reset-pin 9523
---sysled-pin 9523
+--reset-pin -1
+--sysled-pin -1
 --cpufreq 880
 --ramfreq 1200
 --ddrparam DDR3-256MiB
+--oldparam false
 --baudrate 115200
 --yes
