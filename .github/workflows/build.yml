@@ -7,10 +7,11 @@ on:
   workflow_dispatch:
     inputs:
       model:
-        description: 'Device model (one of the presets in configs-mt7621)'
+        description: 'Device model (a configs-mt7621 preset, or all to build every preset)'
         required: true
         type: choice
         options:
+        - 'all'
         - 'adslr_g7'
         - 'afoundry_ew1200'
         - 'alfa-network_quad-e4g'
@@ -86,6 +87,7 @@ jobs:
   build:
     name: Build MT7621 u-boot
     runs-on: ubuntu-22.04
+    timeout-minutes: 240
     strategy:
        fail-fast: False
 
@@ -108,18 +110,85 @@ jobs:
           wget -O - https://github.com/DragonBluep/uboot-mt7621/releases/download/20230517/openwrt-toolchain-ramips-mt7621_gcc-12.3.0_musl.Linux-x86_64.tar.xz \
             | tar --xz -xf -
 
-      - name: Compile
-        working-directory: uboot-mt7621
+      - name: Resolve board list
+        id: boards
+        env:
+          MODEL: ${{ inputs.model }}
         run: |
+          if [ "$MODEL" = 'all' ]; then
+            boards=$(cd uboot-mt7621 && ls configs-mt7621/*_defconfig | xargs -n1 basename | sed 's/_defconfig$//' | sort | paste -sd' ' -)
+          else
+            boards="$MODEL"
+          fi
+          if [ -z "$boards" ]; then
+            echo '::error::No board resolved'
+            exit 1
+          fi
+          echo "Boards to build: $boards"
+          {
+            echo 'list<<__BOARD_LIST__'
+            echo "$boards"
+            echo '__BOARD_LIST__'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Compile
+        id: compile
+        working-directory: uboot-mt7621
+        env:
+          MODEL: ${{ inputs.model }}
+          BOARDS: ${{ steps.boards.outputs.list }}
+        run: |
+          set -o pipefail
           mkdir -p archive
-          BOARD=${{ inputs.model }} ./build.sh | tee "archive/${{ inputs.model }}-build.log"
+          stage="$RUNNER_TEMP/stage"
+          logs="$RUNNER_TEMP/logs"
+          mkdir -p "$stage" "$logs"
+          ok=0
+          failed=''
+          for board in $BOARDS; do
+            echo "::group::Build $board"
+            if BOARD="$board" ./build.sh 2>&1 | tee "$logs/$board.log"; then
+              ok=$((ok + 1))
+              echo "::notice::Built $board"
+            else
+              failed="$failed $board"
+              echo "::error::Build failed for $board"
+            fi
+            echo '::endgroup::'
+            if [ "$MODEL" = 'all' ]; then
+              mkdir -p "$stage/$board"
+              find archive -mindepth 1 -maxdepth 1 -exec mv -t "$stage/$board" -- {} +
+            fi
+          done
+          if [ "$MODEL" = 'all' ]; then
+            for d in "$stage"/*; do
+              [ -d "$d" ] || continue
+              b=$(basename "$d")
+              for f in "$d"/*; do
+                [ -e "$f" ] || continue
+                mv -- "$f" "archive/${b}__$(basename -- "$f")"
+              done
+            done
+          fi
+          cp "$logs"/*.log archive/
+          failed=$(echo "$failed" | xargs || true)
+          total=$(echo $BOARDS | wc -w)
+          echo "Built $ok of $total board(s)"
+          if [ -n "$failed" ]; then
+            echo "::warning::Failed boards:$failed"
+          fi
+          {
+            echo "built=$ok"
+            echo "total=$total"
+            echo "failed=$failed"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Upload binaries
         uses: actions/upload-artifact@v7
         with:
           name: ${{ inputs.model }}-uboot
           path: "uboot-mt7621/archive/"
-      
+
       - name: Generate timestamp
         id: timestamp
         run: echo "now=$(date +'%Y-%m-%d-%H-%M')" >> $GITHUB_OUTPUT
@@ -135,7 +204,7 @@ jobs:
 
       - name: Create Release
         uses: softprops/action-gh-release@v3
-        if: ${{ inputs.pub_release }}
+        if: ${{ inputs.pub_release && steps.compile.outputs.built != '0' }}
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           name: BOARD-${{ inputs.model }}-${{ steps.timestamp.outputs.now }}
@@ -143,6 +212,14 @@ jobs:
             - Commit: ${{ github.sha }}
             - Build Time: ${{ steps.timestamp.outputs.now }} (UTC)
             - ---
-            - Device: ${{ inputs.model }}
+            - Target: ${{ inputs.model }}
+            - Boards built: ${{ steps.compile.outputs.built }}/${{ steps.compile.outputs.total }}
+            - Boards failed: ${{ steps.compile.outputs.failed || 'none' }}
           files: uboot-mt7621/archive/*
           tag_name: ${{ inputs.model }}-${{ steps.timestamp.outputs.now }}
+
+      - name: Fail if any board failed
+        if: steps.compile.outputs.failed != ''
+        run: |
+          echo "::error::Boards that failed to build: ${{ steps.compile.outputs.failed }}"
+          exit 1
