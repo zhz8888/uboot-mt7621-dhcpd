@@ -224,6 +224,7 @@ jobs:
         if: ${{ inputs.pub_release && steps.compile.outputs.built != '0' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           MODEL: ${{ inputs.model }}
           NOW: ${{ steps.timestamp.outputs.now }}
           BUILT: ${{ steps.compile.outputs.built }}
