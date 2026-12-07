@@ -7,31 +7,75 @@ on:
   workflow_dispatch:
     inputs:
       model:
-        description: 'Device model, e.g. zte_e8820s'
+        description: 'Device model (one of the presets in configs-mt7621)'
         required: true
-        type: string
+        type: choice
+        options:
+        - 'adslr_g7'
+        - 'afoundry_ew1200'
+        - 'alfa-network_quad-e4g'
+        - 'ampedwireless_ally-r1900k'
+        - 'asiarf_ap7621'
+        - 'asus_rt-ac57u'
+        - 'asus_rt-acx5p'
+        - 'asus_rt-n56u-b1'
+        - 'beeline_smartbox-turbo-plus'
+        - 'buffalo_wsr-1166dhp'
+        - 'buffalo_wsr-2533dhpl'
+        - 'buffalo_wsr-600dhp'
+        - 'c-life_xg1'
+        - 'cudy_wr1300'
+        - 'cudy_wr2100'
+        - 'd-team_newifi-d2'
+        - 'd-team_pbr-m1'
+        - 'fcj_g-ax1800-f'
+        - 'gehua_ghl-r-001'
+        - 'glinet_gl-mt1300'
+        - 'h3c_tx1800-plus'
+        - 'hilink_hlk-7621a'
+        - 'hiwifi_hc5962'
+        - 'huasifei_ws1208v2'
+        - 'jcg_jhr-ac876m'
+        - 'jcg_jhr-ac945m'
+        - 'jcg_q20'
+        - 'jcg_y2'
+        - 'jdcloud_re-cp-02'
+        - 'jdcloud_re-sp-01b'
+        - 'lenovo_newifi-d1'
+        - 'melonpi_m21-ddr3-256m'
+        - 'melonpi_m21-ddr3-512m'
+        - 'mtc_wr1201'
+        - 'netis_wf2881'
+        - 'openfi_5pro'
+        - 'phicomm_k2p'
+        - 'planex_vr500'
+        - 'qihoo_360t6gs'
+        - 'qihoo_360t6gs-nmbm'
+        - 'raisecom_msg1500-x-00'
+        - 'raisecom_msg1500-z-00'
+        - 'samknows_whitebox-v8'
+        - 'sercomm_na502'
+        - 'storylink_sap-g3200u3'
+        - 'telco-electronics_x1'
+        - 'tenbay_t-mb5eu-v01'
+        - 'thunder_timecloud'
+        - 'xiaomi_mi-router-3g'
+        - 'xiaomi_mi-router-3-pro'
+        - 'xiaomi_mi-router-4'
+        - 'xiaomi_mi-router-4a-3g-v2'
+        - 'xiaomi_mi-router-ac2100'
+        - 'xiaomi_mi-router-cr660x'
+        - 'xiaomi_redmi-router-ac2100'
+        - 'xiaoyu_xy-c5'
+        - 'youhua_wr1200js'
+        - 'youku_yk-l2'
+        - 'zbtlink_zbt-we1326'
+        - 'zbtlink_zbt-wg2626'
+        - 'zbtlink_zbt-wg3526'
+        - 'zte_e8820s'
+        - 'zyxel_nr7101'
+        - 'zyxel_wap6805'
         default: 'zte_e8820s'
-      warninginfo:
-        description: 'Warning: These configuration files from the automated migration.
-          Configs-mt7621 <https://github.com/Yuzhii0718/uboot-mt7621-dhcpd/tree/main/configs-mt7621> are untrusted!
-          Please definitely check whether they are suitable for your device before compiling!
-          Please review the README <https://github.com/Yuzhii0718/uboot-mt7621-dhcpd/blob/main/README.md> before use!
-          Otherwise, there is a risk of bricking your device, at your own risk!'
-        required: true
-        type: boolean
-        default: false
-      warning:
-        description: 'I have read the README and warning messages and am proceeding at my own risk!'
-        required: true
-        type: boolean
-        default: false
-      confirm:
-        description: 'I did not check the warning message; 
-          I just blindly selected all the checkboxes.
-          Please close this workflow!'
-        required: true
-        type: boolean
-        default: false
       pub_release:
         description: 'Publish to GitHub Release'
         required: false
@@ -46,18 +90,6 @@ jobs:
        fail-fast: False
 
     steps:
-      - name: make sure the user has confirmed the warning
-        if: ${{ !inputs.warning || !inputs.warninginfo }}
-        run: |
-          echo "Please confirm the warning before running this workflow."
-          exit 1
-
-      - name: make sure the user has confirmed the warning info not being trustworthy
-        if: ${{ inputs.confirm }}
-        run: |
-          echo "Please confirm that you have read the warning info before running this workflow."
-          exit 1
-
       - name: Checkout master directory
         uses: actions/checkout@v7
         with:
