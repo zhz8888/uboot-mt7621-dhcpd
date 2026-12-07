@@ -221,20 +221,56 @@ jobs:
           done
 
       - name: Create Release
-        uses: softprops/action-gh-release@v3
         if: ${{ inputs.pub_release && steps.compile.outputs.built != '0' }}
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          name: BOARD-${{ inputs.model }}-${{ steps.timestamp.outputs.now }}
-          body: |
-            - Commit: ${{ github.sha }}
-            - Build Time: ${{ steps.timestamp.outputs.now }} (UTC)
-            - ---
-            - Target: ${{ inputs.model }}
-            - Boards built: ${{ steps.compile.outputs.built }}/${{ steps.compile.outputs.total }}
-            - Boards failed: ${{ steps.compile.outputs.failed || 'none' }}
-          files: uboot-mt7621/archive/*
-          tag_name: ${{ inputs.model }}-${{ steps.timestamp.outputs.now }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MODEL: ${{ inputs.model }}
+          NOW: ${{ steps.timestamp.outputs.now }}
+          BUILT: ${{ steps.compile.outputs.built }}
+          TOTAL: ${{ steps.compile.outputs.total }}
+          FAILED: ${{ steps.compile.outputs.failed }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          tag="$MODEL-$NOW"
+          notes=$(printf '%s\n' \
+            "- Commit: $COMMIT" \
+            "- Build Time: $NOW (UTC)" \
+            "- ---" \
+            "- Target: $MODEL" \
+            "- Boards built: $BUILT/$TOTAL" \
+            "- Boards failed: ${FAILED:-none}")
+
+          # Create the release as a draft so a partial upload is never published.
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Release $tag already exists, reusing it"
+          else
+            gh release create "$tag" --draft \
+              --title "BOARD-$MODEL-$NOW" \
+              --notes "$notes"
+          fi
+
+          # Upload one asset at a time. Uploading all of them at once trips
+          # GitHub's secondary rate limit for content creation (80 requests
+          # per minute): run 47881804257 failed after 167 of 256 assets.
+          count=0
+          for f in uboot-mt7621/archive/*; do
+            [ -e "$f" ] || continue
+            attempt=0
+            until gh release upload "$tag" "$f" --clobber; do
+              attempt=$((attempt + 1))
+              if [ "$attempt" -ge 5 ]; then
+                echo "::error::Could not upload $f after $attempt attempts"
+                exit 1
+              fi
+              echo "::warning::Upload of $f failed, retrying in $((attempt * 15))s"
+              sleep $((attempt * 15))
+            done
+            count=$((count + 1))
+            sleep 1
+          done
+          echo "Uploaded $count asset(s) to $tag"
+
+          gh release edit "$tag" --draft=false
 
       - name: Fail if any board failed
         if: steps.compile.outputs.failed != ''
